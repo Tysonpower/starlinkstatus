@@ -1,77 +1,191 @@
-# Starlink Statuspage
+# Starlink Status Windows Client v1.3.1
 
-https://starlinkstatus.space/
+A step-by-step guide for Windows beginners. This community-proposed PowerShell 7 client sends ping measurements and optional Starlink dish and speed-test data to [Starlink Status](https://starlinkstatus.space/). It supports Windows x64 and Windows ARM64, including Windows running in Parallels on an Apple Silicon Mac.
 
-### About
+**Before you begin:** You need a Windows computer connected to your Starlink network, an internet connection, and a Starlink Status API key. The API key is **not** your Starlink account password.
 
-Starlinkstatus.space is a Website that offers Statistics of Starlink Users around the World. All Data is Collected by Users that are interested in the Performance of Starlink and run either a Speedtest every 15 Minutes (or similar) over a Bash Script or use our Custom Ookla Speedtest on the Website when they want to do a Speedtest anyway.
+## Step 1: Register for a Starlink Status account and get an API key
 
-## How to Contribute Data
+**Do this first, before installing anything.** The client cannot upload measurements without an API key.
 
-To Contribute Data you need a Computer (Linux, Mac or Windows) that is connected to your Starlink Connection (at best with Access to Dishy).
-Perfect is a RaspberryPI 3B+ or newer with a Wired Connection, this Tutorial is based on a fresh installed RaspberryPi.
+1. Open [Starlink Status](https://starlinkstatus.space/) in your web browser.
+2. Register an account using your email address, a username, and a password.
+3. Look for a verification email. Follow the instructions to verify your account. Check your spam or junk folder if you cannot find it.
+4. After verification, look for a **second email containing your API key**, as described in the [original project's registration instructions](https://github.com/Tysonpower/starlinkstatus).
+5. Keep the key somewhere private for Step 6. **Do not share it, paste it into a GitHub issue, or upload it to a repository.**
 
-Windows Users cab run either a Windows-native Powershell client, which is currently in alpha status and is largely self-indtalling, or can run the standard client unnder Windows Linux Subsystem (WLS) Version 2. Those installing the native Windows client should follow the installation instructions in [NativeWindowsReadMe.md](https://github.com/tevslin/starlinkstatus/blob/main/NativeWindowsREADME.md) while those installing the WLS versionnneed to follow Microsofts WSL2 installation and continue on the WSL2 Ubuntu console afterwards.
-https://docs.microsoft.com/en-us/windows/wsl/install
+If the emails do not arrive, check spam/junk and the service's account instructions before continuing. The account website may change its registration screens over time.
 
-### Register a Account
+## Step 2: Install PowerShell 7
 
-Go to https://starlinkstatus.space and Register a Account by entering a Valid Email, a Username of your Choice as well as a Password you want to use and Click "Join Us". 
-After a few Minutes you should get an Email with a Link to verify your Account, maybe you need to have a look in your SPAM Folder as well.
-When you clicked the Link you should see a MEssage that you verified your Email successfully, if so you get a Email with your Personal API key in the next Minutes.
+PowerShell is the program that runs the monitoring script. Windows PowerShell 5.1 is not sufficient for this version.
 
-After your account is registered and you have put your station on the map with the browser interface, follow the installation instructions in [NativeWindowsReadMe.md](https://github.com/tevslin/starlinkstatus/blob/main/NativeWindowsREADME.md) if you are installing the native windows client or the instructions below for all other suppoerted platforms.
+1. Click the Windows **Start** button and type `PowerShell 7`.
+2. If it is already installed, open it and skip to Step 3.
+3. Otherwise, open **Windows PowerShell**, paste the command below, and press **Enter**:
 
-### Install Prerequisite Software
+   ```powershell
+   winget install --id Microsoft.PowerShell --source winget
+   ```
 
-#### Speedtest CLI
+4. Follow any installation prompts. Close the window, then use Start to open **PowerShell 7** (or enter `pwsh`).
+5. Check the version:
 
-The Client Script uses Speedtest CLI by Ookla to make Speedtests and Collect the Data if enabled.
-If you already have a 3rd Party Speedtest cli installed makes sure to remove it first!
-See ooklas tutorial for your Platform: https://www.speedtest.net/de/apps/cli
+   ```powershell
+   $PSVersionTable.PSVersion
+   ```
 
-Use these Commands when you use a RaspberryPi:
+   The major version should be **7 or higher**.
+
+For alternative installers and supported platforms, see [Microsoft's PowerShell installation guide](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows).
+
+## Step 3: Download and unpack the Windows client
+
+1. Download the Windows client package from the project's GitHub release or repository.
+2. In **File Explorer**, open your **Downloads** folder.
+3. Right-click the downloaded ZIP and select **Extract All**.
+4. Open the extracted folder named `windowsinstall`. You should see:
+
+   - `Starlink_Status_Client.ps1` (the monitoring program)
+   - `Install-StarlinkStatus.ps1` (guided setup)
+   - `Test-StarlinkStatus.ps1` (checks your setup)
+   - `README.md` (this guide)
+
+5. Keep these files together. For a permanent installation, move the `windowsinstall` folder somewhere convenient, such as `Documents\StarlinkStatus`.
+
+**Tip:** In File Explorer, click the folder's address bar, type `pwsh`, and press Enter. A PowerShell 7 window should open in that folder. Alternatively, open PowerShell 7 and use `cd` to navigate to the folder.
+
+## Step 4: Download grpcurl (optional, for dish information)
+
+`grpcurl` lets the client read information from your Starlink dish (Dishy). Skip this step if you only want ping monitoring.
+
+1. Open the [official grpcurl downloads page](https://github.com/fullstorydev/grpcurl/releases).
+2. Open the latest release and expand **Assets** if necessary.
+3. Choose the **Windows** ZIP for your computer:
+   - Most regular Windows PCs: `windows_x86_64`.
+   - Windows ARM64, such as Parallels on an M1/M2/M3/M4 Mac: `windows_arm64`.
+4. Download the ZIP, right-click it, and select **Extract All**.
+5. Copy **`grpcurl.exe`** from the extracted folder into the **same `windowsinstall` folder** as `Starlink_Status_Client.ps1`.
+
+To check it, run:
+
+```powershell
+.\grpcurl.exe --version
 ```
-wget https://install.speedtest.net/app/cli/ookla-speedtest-1.0.0-armhf-linux.tgz
-tar zxvf ookla-speedtest-1.0.0-armhf-linux.tgz
-sudo cp speedtest /usr/bin/speedtest
-```
-After this "speedtest -V" should show you the Installed Version of Speedtest by Ookla.
 
-#### gRPCUrl
+If you see a version number, the executable is available. Dishy access also requires network access to `192.168.100.1:9200`.
 
-gRPCUrl is used to Communicate with Dishy and Collect Data from it if enabled.
-Please follow the Instructions to install the GO SDK from Google first: https://golang.org/doc/install
-```
-go get github.com/fullstorydev/grpcurl/...
-go install github.com/fullstorydev/grpcurl/cmd/grpcurl@latest
-sudo cp /go/bin/grpcurl /usr/bin
-```
-After this "grpcurl version" should show you the Installed Version of gRPCurl.
+## Step 5: Download Ookla Speedtest CLI (optional)
 
-### Install the Client
+Speedtest measures download and upload performance. **It uses data**, so leave it disabled if you have a limited-data connection.
 
-Download Our Client Script (starlinkstatus_client.sh) that collects Data and sends it to our Servers, it allows for the following flags:
+1. Open the [official Ookla Speedtest CLI page](https://www.speedtest.net/apps/cli).
+2. Under **Windows**, choose **Download for Windows**. The official Windows CLI is an **x64** download; on Windows ARM64 it may run using Windows x64 emulation.
+3. Extract the downloaded ZIP using **Extract All**.
+4. Copy **`speedtest.exe`** into the same `windowsinstall` folder as the client script.
+5. Check the version:
 
-* -s    Enable Speedtest (needs speedtest cli by Ookla)
-* -d    Enable Dishy Data (needs gRPCurl)
-* -w    Use WSL1 mode for old wsl installations on Windows
+   ```powershell
+   .\speedtest.exe --version
+   ```
 
-Note: Since new Dishy Firmware Blocks some APIs a "Permission Denied" Error can be seen in the Log when -d is used, as long as it says "Saved" at the end of the Output all is fine.
+6. If needed, run `.\speedtest.exe --accept-license --accept-gdpr` once to accept the CLI's terms.
 
-## Linux/Mac
-It is run by a cronjob on a regular basis, follow the Comamnds below after Download.
-Replace ~path/to/ with the path you saved the Script to and YOURAPIKEY with the Key you got for your Dishy after Sign Up.
-This example will run the Script including a Speedtest and Data from yur Dishy every 15 Minutes.
-```
-chmod +x starlinkstatus_client.sh
-crontab -e
-*/15 * * * * ~/path/to/starlinkstatus_client.sh -k 'YOURAPIKEY' -s -d
+**You do not need to install curl, GNU Parallel, or the Go SDK.** Neither optional executable is included in this package.
+
+## Step 6: Save your API key securely
+
+Make sure PowerShell 7 is open in the `windowsinstall` folder (Step 3).
+
+Run the guided setup:
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\Install-StarlinkStatus.ps1
 ```
 
-## Windows
-To run the script every 15min in WSL on Windows you open the "task scheduler" and create a new task.
-- Add a trigger on system start, repeat every 15min for an unlimited time
-- Add a Action to start a program, enter the path to wsl.exe (C:\Windows\System32\wsl.exe) and add the argument `~/path/to/starlinkstatus_client.sh -k 'YOURAPIKEY' -s -d`
+1. The installer checks whether the optional tools are present.
+2. When asked **Create TheKey.txt now?**, type `y` and press Enter.
+3. Paste the API key from the Starlink Status email when prompted. The input is hidden.
+4. The installer creates a local file called **`TheKey.txt`** in the same folder.
 
-Save the task, if you like you can test it by selecting it and clicking the run task button to the right in the task scheduler.
+**Important:** `TheKey.txt` must contain only your API key. Never publish or commit it. Restrict access to the file on shared computers. If the file already exists, the installer leaves it unchanged.
+
+## Step 7: Check your installation
+
+Run:
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\Test-StarlinkStatus.ps1
+```
+
+Look for:
+
+- **PowerShell 7+: True**
+- **Key file exists: True**
+- `grpcurl found` if you installed grpcurl
+- `speedtest found` if you installed Speedtest
+- **HTTP 200** for the server list and geolocation services
+- **Dishy TCP 9200 reachable: True** if you intend to collect Dishy data
+
+Warnings about optional tools can be ignored if you do not plan to use them. This diagnostic **does not upload data or run a speed test**.
+
+## Step 8: Send your first measurements
+
+Start with **one run**. This is easier to troubleshoot than continuous monitoring.
+
+**Basic ping and geolocation only:**
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\Starlink_Status_Client.ps1 -k TheKey.txt -o
+```
+
+**Include Dishy data** (if you installed grpcurl):
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\Starlink_Status_Client.ps1 -k TheKey.txt -d -o
+```
+
+**Include Dishy and Speedtest** (if both optional tools are installed):
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\Starlink_Status_Client.ps1 -k TheKey.txt -d -s -o
+```
+
+The client shows progress as it retrieves servers, pings them, collects optional data and uploads the result. A successful upload should show **HTTP 200** and an API success response. If the key is rejected, check Step 1 and Step 6.
+
+## Step 9: Start continuous monitoring (optional)
+
+Once a single run works, use:
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\Starlink_Status_Client.ps1 -k TheKey.txt -d -s -i 900
+```
+
+- `-k TheKey.txt`: read the key from the file.
+- `-d`: collect Dishy data (optional).
+- `-s`: run Ookla Speedtest (optional).
+- `-i 900`: collect low-resolution data approximately every 15 minutes.
+- `-o`: run once instead of continuously.
+- `-v`: show extra, concise diagnostic information.
+
+Remove `-d` or `-s` if you skipped those installations. To stop, press **Ctrl+C**. Keep the PowerShell window open while monitoring; this package does not configure automatic startup.
+
+The client aims to collect high-resolution ping/Dishy data every 15 seconds. Longer operations may cause samples to be skipped, rather than overlapping. Speedtest is limited to 60 seconds per attempt. Daily logs are saved under `logs/` and retained for 14 days.
+
+## Troubleshooting
+
+**"Script is not digitally signed"**: Downloaded scripts may be blocked by Windows. Review the scripts and use the commands above with `-ExecutionPolicy Bypass` for that invocation. This may not override an organization-enforced policy.
+
+**"grpcurl not found" or "speedtest not found"**: Check that the correct `.exe` file is in the same folder as the scripts. Run Step 7 again.
+
+**Dishy not reachable**: Confirm the computer is connected to your Starlink network and can reach `192.168.100.1:9200`. Check virtual-machine networking if using Parallels.
+
+**"API Key NOT VALID"**: Confirm that you registered, verified your email, and copied the actual API key, not the filename or your account password. Check that `TheKey.txt` contains one line only.
+
+**Speedtest takes a while**: It transfers data and may take tens of seconds. Use `-o` to test once, or omit `-s` to disable it.
+
+**Logs and privacy**: The API key is redacted in normal logs, but logs can include network information. Do not share them publicly without reviewing their contents.
+
+## For GitHub contributors
+
+Do **not** upload `TheKey.txt`, logs, downloaded executables, or third-party ZIP files. The installer does not automatically download dependencies or configure scheduled tasks. Review upstream licensing and contribution expectations before merging.

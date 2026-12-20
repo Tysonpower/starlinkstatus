@@ -1,0 +1,5 @@
+TheKey.txt
+logs/
+*.exe
+*.zip
+*.log
